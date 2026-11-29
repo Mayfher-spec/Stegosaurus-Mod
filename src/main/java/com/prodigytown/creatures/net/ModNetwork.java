@@ -49,7 +49,6 @@ public final class ModNetwork {
                     if (m.action == 0) dilo.unlockTalent(m.index);
                     else if (m.action == 1) dilo.resetTalents();
                     else if (m.action == 2) dilo.toggleSit();
-                    else if (m.action == 3) dilo.removeSaddle();
                     else if (m.action == 4) dilo.removeArmor();
                     else if (m.action == 5) dilo.revertToChibi();
                     else if (m.action == 6) dilo.growNow();
@@ -162,18 +161,17 @@ public final class ModNetwork {
             ctx.get().enqueueWork(() -> {
                 ServerPlayer sp = ctx.get().getSender();
                 if (sp == null) return;
-                if (m.ability >= 20) { // compy (solo el lider): 20 mordida fugaz, 21 salto evasivo, 22 chillido de alarma, 23 ataque en bandada
+                if (m.ability >= 20) { // compy (solo el lider): 20 mordida fugaz, 21 salto evasivo, 22 chillido de alarma, 23 ataque en bandada, 24 silbido, 25 definitiva
                     com.prodigytown.creatures.CompyEntity compy = null;
                     for (com.prodigytown.creatures.CompyEntity c : sp.level().getEntitiesOfClass(com.prodigytown.creatures.CompyEntity.class, sp.getBoundingBox().inflate(24.0),
                             c -> c.isTame() && c.isLeader() && c.isOwnedBy(sp)))
                         if (compy == null || c.distanceToSqr(sp) < compy.distanceToSqr(sp)) compy = c;
-                    if (compy != null) { if (m.ability == 24) compy.whistle(sp); else compy.useAbility(sp, m.ability - 20); }
+                    if (compy != null) { if (m.ability == 24) compy.whistle(sp); else if (m.ability == 25) compy.useUltimate(sp); else compy.useAbility(sp, m.ability - 20); }
                     return;
                 }
-                if (m.ability >= 10) { // dilofosaurio: 10 mordida, 11 zarpazo, 12 salto, 13 frenesi
+                if (m.ability >= 10) { // dilofosaurio: 10 mordida, 11 zarpazo, 12 salto, 13 frenesi, 14 escupitajo, 15 definitiva
                     DilophosaurusEntity dilo = null;
-                    if (sp.getVehicle() instanceof DilophosaurusEntity mount && mount.isOwnedBy(sp)) dilo = mount;
-                    else for (DilophosaurusEntity d : sp.level().getEntitiesOfClass(DilophosaurusEntity.class, sp.getBoundingBox().inflate(24.0),
+                    for (DilophosaurusEntity d : sp.level().getEntitiesOfClass(DilophosaurusEntity.class, sp.getBoundingBox().inflate(24.0),
                             d -> d.isTame() && d.isOwnedBy(sp) && d.isAdultStage()))
                         if (dilo == null || d.distanceToSqr(sp) < dilo.distanceToSqr(sp)) dilo = d;
                     if (dilo != null) dilo.useAbility(sp, m.ability - 10);

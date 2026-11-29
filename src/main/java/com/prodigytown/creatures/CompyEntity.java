@@ -101,11 +101,13 @@ public class CompyEntity extends TamableAnimal implements PetOrders.Holder, Prod
 
     @Nullable private BlockPos orderHome;
     private ProdigyProgress progress = ProdigyProgress.atLevel(1, Talents.COMPY);
-    /** Recargas (ticks restantes), solo servidor: 0 mordida fugaz, 1 salto evasivo, 2 chillido, 3 ataque en bandada. */
-    private final int[] cd = new int[4];
+    /** Recargas (ticks restantes), solo servidor: 0 mordida fugaz, 1 salto evasivo, 2 chillido, 3 ataque en bandada, 4 definitiva. */
+    private final int[] cd = new int[5];
     private int lungeId = -1, lungeEnd, evadeUntil, cdFlee, swarmUntil, bonusB1, bonusP1;
     private float lungeMul = 1.0F, swarmMul = 1.0F;
     private boolean nextBiteBonus;
+    /** Furia de la bandada (definitiva): hora de juego en que acaba, solo la lee/escribe el lider (los soldados la consultan). */
+    private long furyEnd;
     private final Map<Integer, float[]> bleeding = new HashMap<>();
     private int trust, lastFeedTick = -100000;
     private boolean variantFixed = false, syncingOrder = false;
@@ -581,6 +583,8 @@ public class CompyEntity extends TamableAnimal implements PetOrders.Holder, Prod
         }
         float cfg = (float) CompyConfig.get(CompyConfig.BITE_DAMAGE, 2.0);
         if (dmg < cfg * 0.5F) dmg = cfg * 0.5F;
+        CompyEntity fl = isLeader() ? this : findLeader();
+        if (fl != null && fl.furyEnd > this.level().getGameTime()) target.invulnerableTime = 0;   // furia de la bandada: toda la manada pega a la vez
         boolean ok = target.hurt(this.damageSources().mobAttack(this), dmg);
         if (ok) {
             int a4 = rk("A4");
@@ -604,6 +608,8 @@ public class CompyEntity extends TamableAnimal implements PetOrders.Holder, Prod
                 this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, (2 + a6) * 20, 0, false, false));
             }
         }
+        if (l.furyEnd > this.level().getGameTime()) for (CompyEntity o : this.level().getEntitiesOfClass(CompyEntity.class, l.getBoundingBox().inflate(20.0), e -> e.isTame() && e.isAlive() && e.packId.equals(packId)))
+            o.heal(2.0F);   // furia de la bandada: cada presa abatida repone a toda la manada
         int b2 = l.rk("B2");
         if (b2 > 0) for (CompyEntity o : this.level().getEntitiesOfClass(CompyEntity.class, l.getBoundingBox().inflate(16.0), e -> e != l && e.isTame() && e.isAlive() && e.packId.equals(packId)))
             o.heal(2.0F * b2);
@@ -618,12 +624,13 @@ public class CompyEntity extends TamableAnimal implements PetOrders.Holder, Prod
     @Override public void tick() {
         super.tick();
         if (this.level().isClientSide) animTick();
-        else { PetOrders.serverTick(this); packTick(); abilityTick(); }
+        else { PetOrders.serverTick(this); packTick(); abilityTick(); if (this.tickCount % 20 == 11) aiUltCheck(); }
     }
 
     /** Solo servidor: los soldados copian la orden del lider y atacan lo que el ataca; un solo lider por manada. */
     private void packTick() {
         if (this.tickCount % 10 != 3) return;
+        furyTick();
         if (isFollower()) {
             CompyEntity l = findLeader();
             if (l == null) return;
@@ -1106,8 +1113,8 @@ public class CompyEntity extends TamableAnimal implements PetOrders.Holder, Prod
 
     // ------------------------------------------------------------------ habilidades del lider
 
-    public static final int AB_BITE = 0, AB_LEAP = 1, AB_SCREECH = 2, AB_PACK = 3;
-    public static final String[] AB_NAMES = {"Mordida fugaz", "Salto evasivo", "Chillido de alarma", "Ataque en bandada"};
+    public static final int AB_BITE = 0, AB_LEAP = 1, AB_SCREECH = 2, AB_PACK = 3, AB_ULT = 4;
+    public static final String[] AB_NAMES = {"Mordida fugaz", "Salto evasivo", "Chillido de alarma", "Ataque en bandada", "Furia de la bandada"};
 
     /** Recarga base (ticks) de cada habilidad segun los talentos del lider; la usa tambien la pantalla. */
     public static int cooldownTicks(ProdigyProgress p, int ab) {
@@ -1228,9 +1235,109 @@ public class CompyEntity extends TamableAnimal implements PetOrders.Holder, Prod
         cd[ab] = cooldownTicks(progress, ab);
     }
 
+
+    // ------------------------------------------------------------------ definitiva: Furia de la bandada (nivel 50 / 75 / 100 del lider)
+
+    /** 0 = aun no, 1 = nivel 50, 2 = nivel 75, 3 = nivel 100 (solo el lider). */
+    public int ultimateLevel() {
+        if (!isLeader()) return 0;
+        int lv = progress.level();
+        return lv >= 100 ? 3 : lv >= 75 ? 2 : lv >= 50 ? 1 : 0;
+    }
+    public static int ultCooldownTicks(ProdigyProgress p, int ul) {
+        return Math.max(200, Math.round((90 - 8 * (Math.max(1, ul) - 1)) * 20 * (1.0F - 0.10F * p.rank("P1"))));
+    }
+    public static int ultSeconds(int ul) { return 12 + 3 * Math.max(1, ul); }
+    public static float ultDamageMul(int ul, int soldiers) { return 1.4F + 0.15F * Math.max(1, ul) + 0.03F * Math.min(10, soldiers); }
+    public static int ultAbsorption(int ul) { return 4 * Math.max(1, ul); }
+
+    /**
+     * Furia de la bandada: reanima a los soldados caidos, y todos (lider y soldados) aguantan mas, corren mas y muerden mas fuerte durante unos
+     * segundos; cada uno busca por su cuenta al enemigo mas cercano y todos golpean a la vez. Un grito de guerra marca y frena a los monstruos.
+     */
+    public void useUltimate(@Nullable Player user) {
+        if (this.level().isClientSide || !isLeader() || !isTame() || !isAlive() || !(this.level() instanceof ServerLevel sl)) return;
+        if (isFallen()) return;
+        int ul = ultimateLevel();
+        if (ul <= 0) { say(user, "La definitiva se obtiene con el líder en nivel 50"); return; }
+        if (getOrder() == PetOrders.SLEEP) { say(user, "Está dormido"); return; }
+        if (cd[AB_ULT] > 0) { say(user, AB_NAMES[AB_ULT] + ": recarga " + ((cd[AB_ULT] + 19) / 20) + " s"); return; }
+        List<CompyEntity> mem = sl.getEntitiesOfClass(CompyEntity.class, this.getBoundingBox().inflate(40.0), e -> e != this && !e.isLeader() && e.isTame() && e.isAlive() && e.packId.equals(packId));
+        int dur = ultSeconds(ul) * 20;
+        float mul = ultDamageMul(ul, mem.size());
+        int revived = 0;
+        this.furyEnd = sl.getGameTime() + dur;
+        List<CompyEntity> all = new java.util.ArrayList<>(mem);
+        all.add(this);
+        for (CompyEntity o : all) {
+            if (o.isFallen()) { PetOrders.revive(o); revived++; }
+            if (o != this && (o.getOrder() == PetOrders.SLEEP || o.getOrder() == PetOrders.SIT)) o.setPackOrder(PetOrders.FOLLOW);
+            o.setOrderedToSit(false);
+            o.swarmUntil = o.tickCount + dur; o.swarmMul = mul;
+            o.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, dur, 1, false, false));
+            o.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, dur, 0, false, false));
+            o.addEffect(new MobEffectInstance(MobEffects.REGENERATION, dur, 0, false, false));
+            o.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, dur, Math.max(0, ul - 1), false, false));
+            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, o.getX(), o.getY() + o.getBbHeight() + 0.2, o.getZ(), 3, 0.2, 0.1, 0.2, 0);
+            sl.sendParticles(ParticleTypes.CRIT, o.getX(), o.getY() + o.getBbHeight() * 0.6, o.getZ(), 8, 0.3, 0.3, 0.3, 0.2);
+        }
+        // grito de guerra
+        float r = screechRadius(progress) + 4.0F;
+        this.playSound(ModSounds.COMPY_HURT.get(), 2.0F, 1.7F);
+        this.playSound(ModSounds.COMPY_AMBIENT.get(), 2.0F, 1.4F);
+        this.playSound(net.minecraft.sounds.SoundEvents.RAVAGER_ROAR, 0.9F, 1.8F);
+        for (int i = 0; i < 36; i++) {
+            double ang = i * Math.PI / 18.0;
+            sl.sendParticles(ParticleTypes.NOTE, getX() + Math.cos(ang) * 1.6, getY() + 0.7, getZ() + Math.sin(ang) * 1.6, 1, 0, 0, 0, 1.0);
+            sl.sendParticles(ParticleTypes.CRIT, getX() + Math.cos(ang) * (r * 0.5), getY() + 0.3, getZ() + Math.sin(ang) * (r * 0.5), 1, 0.1, 0.1, 0.1, 0.05);
+        }
+        for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(r), x -> x != this && x.isAlive() && !isAlly(x) && x instanceof Enemy)) {
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80 + 20 * ul, 1));
+            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80 + 20 * ul, 0));
+            e.addEffect(new MobEffectInstance(MobEffects.GLOWING, dur, 0, false, false));
+        }
+        cd[AB_ULT] = ultCooldownTicks(progress, ul);
+        for (CompyEntity o : all) o.furyTick();   // arrancan ya contra lo que tengan cerca
+        say(user, "¡Furia de la bandada! (" + (mem.size() + 1) + " compys" + (revived > 0 ? ", " + revived + " reanimados" : "") + ")");
+        if (this.getOwner() instanceof Player op && op != user) say(op, "¡Furia de la bandada!");
+    }
+
+    /** Durante la furia cada compy busca por su cuenta al enemigo mas cercano (no hace falta marcar un objetivo). Solo servidor. */
+    private void furyTick() {
+        if (!(this.level() instanceof ServerLevel sl) || !isTame() || isFallen()) return;
+        CompyEntity l = isLeader() ? this : findLeader();
+        if (l == null || l.furyEnd <= sl.getGameTime() || getOrder() == PetOrders.SLEEP) return;
+        if (this.tickCount % 20 < 10) sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + getBbHeight() + 0.2, getZ(), 1, 0.15, 0.05, 0.15, 0);
+        LivingEntity t = getTarget();
+        if (t != null && t.isAlive()) return;
+        LivingEntity best = null; double bd = Double.MAX_VALUE;
+        for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(16.0, 6.0, 16.0), x -> x != this && x.isAlive() && !isAlly(x))) {
+            boolean threat = e instanceof Enemy || (e instanceof Mob m && (m.getTarget() == this || m.getTarget() == getOwner() || m.getTarget() == l));
+            if (!threat) continue;
+            double d = distanceToSqr(e);
+            if (d < bd) { bd = d; best = e; }
+        }
+        if (best != null) { setTarget(best); recallUntil = 0; }
+    }
+
+    /** IA: el lider usa la furia solo si hay una pelea seria (varios enemigos, un jefe, su dueno en apuros o soldados caidos con enemigos cerca). */
+    private void aiUltCheck() {
+        if (!isLeader() || !isTame() || isFallen() || cd[AB_ULT] > 0 || ultimateLevel() <= 0 || getOrder() == PetOrders.SLEEP || getOrder() == PetOrders.SIT) return;
+        int foes = 0; boolean strong = false;
+        for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(12.0, 5.0, 12.0), x -> x.isAlive() && x instanceof Enemy && !isAlly(x))) {
+            foes++;
+            if (e.getMaxHealth() >= 60.0F) strong = true;
+        }
+        if (foes == 0) return;
+        LivingEntity o = this.getOwner();
+        boolean ownerInTrouble = o != null && o.isAlive() && o.getHealth() < o.getMaxHealth() * 0.4F && this.distanceToSqr(o) < 24.0 * 24.0;
+        boolean fallenAround = !this.level().getEntitiesOfClass(CompyEntity.class, this.getBoundingBox().inflate(24.0), e -> e != this && e.isTame() && e.isFallen() && e.packId.equals(packId)).isEmpty();
+        if (foes >= 5 || strong || ownerInTrouble || (fallenAround && foes >= 2)) useUltimate(null);
+    }
+
     /** Solo servidor: recargas, embestida de la mordida fugaz, sangrado y descanso en nidada. */
     private void abilityTick() {
-        for (int i = 0; i < 4; i++) if (cd[i] > 0) cd[i]--;
+        for (int i = 0; i < 5; i++) if (cd[i] > 0) cd[i]--;
         if (lungeId != -1) {
             Entity t = this.level().getEntity(lungeId);
             if (!(t instanceof LivingEntity le) || !le.isAlive() || this.tickCount > lungeEnd) lungeId = -1;

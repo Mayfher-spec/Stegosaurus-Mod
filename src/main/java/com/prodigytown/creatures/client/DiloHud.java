@@ -9,23 +9,39 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** HUD al montar el dilofosaurio: retrato con las dos crestas, barra de vida propia, nivel y las cuatro habilidades con su recarga. */
-public final class DiloMountHud {
-    private DiloMountHud() {}
+/** HUD del dilofosaurio (no se monta): con uno adulto tuyo a menos de 24 bloques muestra retrato, vida, nivel y sus habilidades con la recarga. */
+public final class DiloHud {
+    private DiloHud() {}
+
+    /** Dilofosaurio adulto y domado mas cercano del jugador (se busca cada medio segundo, no cada fotograma). */
+    private static DilophosaurusEntity cached;
+    private static long cachedAt = -100;
+    private static DilophosaurusEntity nearestOwned(Minecraft mc) {
+        if (mc.level == null || mc.player == null) return null;
+        long now = mc.level.getGameTime();
+        if (now - cachedAt < 10 && cached != null && cached.isAlive() && !cached.isRemoved()) return cached;
+        if (now - cachedAt < 10 && cached == null) return null;
+        cachedAt = now;
+        DilophosaurusEntity best = null;
+        for (DilophosaurusEntity d : mc.level.getEntitiesOfClass(DilophosaurusEntity.class, mc.player.getBoundingBox().inflate(24.0),
+                d -> d.isTame() && d.isAdultStage() && d.isOwnedBy(mc.player) && !d.isFallen()))
+            if (best == null || d.distanceToSqr(mc.player) < best.distanceToSqr(mc.player)) best = d;
+        cached = best;
+        return best;
+    }
 
     /** Color de cada variante: natural, azul electrico, magma, desierto, espectral. */
     public static final int[] ACCENT = {0xFF6FA84A, 0xFF3FB4FF, 0xFFE8502C, 0xFFD9B56A, 0xFF3CE0A0};
-    private static final String[] AB = {"bite", "claw", "pounce", "frenzy", "spit"};
+    private static final String[] AB = {"bite", "claw", "pounce", "frenzy", "spit", "ult"};
     private static final ResourceLocation[] FRAME = new ResourceLocation[5];
-    private static final ResourceLocation[] ICON = new ResourceLocation[5];
+    private static final ResourceLocation[] ICON = new ResourceLocation[6];
     static {
         for (int v = 0; v < 5; v++) FRAME[v] = new ResourceLocation(ProdigyCreatures.MODID, "textures/gui/dilo/hud_frame_" + v + ".png");
-        for (int i = 0; i < 5; i++) ICON[i] = new ResourceLocation(ProdigyCreatures.MODID, "textures/gui/dilo/ab_" + AB[i] + ".png");
+        for (int i = 0; i < 6; i++) ICON[i] = new ResourceLocation(ProdigyCreatures.MODID, "textures/gui/dilo/ab_" + AB[i] + ".png");
     }
     /** Marco (maqueta del usuario): 768x233. Huecos medidos en la textura. */
     private static final int TW = 768, TH = 233;
@@ -33,17 +49,7 @@ public final class DiloMountHud {
     @Mod.EventBusSubscriber(modid = ProdigyCreatures.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static final class DiloModBus {
         @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) {
-            event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "dilo_mount_hud", (gui, g, partial, w, h) -> render(g, w, h));
-        }
-    }
-
-    @Mod.EventBusSubscriber(modid = ProdigyCreatures.MODID, value = Dist.CLIENT)
-    public static final class DiloForgeBus {
-        /** La barra de corazones de montura de vanilla se sustituye por este HUD. */
-        @SubscribeEvent public static void hideVanilla(RenderGuiOverlayEvent.Pre event) {
-            if (event.getOverlay() != VanillaGuiOverlay.MOUNT_HEALTH.type()) return;
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && mc.player.getVehicle() instanceof DilophosaurusEntity) event.setCanceled(true);
+            event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "dilo_hud", (gui, g, partial, w, h) -> render(g, w, h));
         }
     }
 
@@ -110,7 +116,9 @@ public final class DiloMountHud {
 
     private static void render(GuiGraphics g, int w, int h) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || !(mc.player.getVehicle() instanceof DilophosaurusEntity d)) return;
+        if (mc.player == null || mc.options.hideGui || mc.player.getVehicle() != null || mc.screen != null) return;
+        DilophosaurusEntity d = nearestOwned(mc);
+        if (d == null) return;
         Font font = mc.font;
         int variant = Math.max(0, Math.min(4, d.getVariant()));
         RenderSystem.enableBlend();
@@ -149,8 +157,15 @@ public final class DiloMountHud {
         fitText(g, font, name + "  " + sub, fx + 447.0F * k, fy + 70.0F * k, 420.0F * k, 0.5F, 0xFFF2DDA8);
 
         // ---- poderes: discos con la recarga; mordida (clic izq), zarpazo (clic der), salto, frenesi y, con el talento, escupitajo
-        String[] keys = {"Izq", "Der", key(ClientKeys.DILO_POUNCE.getTranslatedKeyMessage().getString()), key(ClientKeys.DILO_FRENZY.getTranslatedKeyMessage().getString()), key(ClientKeys.DILO_SPIT.getTranslatedKeyMessage().getString())};
-        int n = d.getProgress().rank("S7") > 0 ? 5 : 4;
+        String[] keys = {key(ClientKeys.DILO_BITE.getTranslatedKeyMessage().getString()), key(ClientKeys.DILO_CLAW.getTranslatedKeyMessage().getString()),
+            key(ClientKeys.DILO_POUNCE.getTranslatedKeyMessage().getString()), key(ClientKeys.DILO_FRENZY.getTranslatedKeyMessage().getString()),
+            key(ClientKeys.DILO_SPIT.getTranslatedKeyMessage().getString()), key(ClientKeys.DILO_ULT.getTranslatedKeyMessage().getString())};
+        // habilidades visibles: las cuatro basicas, el escupitajo con su talento y la definitiva desde el nivel 50
+        int[] ids = new int[6];
+        int n = 0;
+        for (int a = 0; a < 4; a++) ids[n++] = a;
+        if (d.getProgress().rank("S7") > 0) ids[n++] = 4;
+        if (d.ultimateLevel() > 0) ids[n++] = 5;
         // como el carnotauro: en fila a la derecha de la barra si cabe; si no, en dos columnas contra la esquina
         final float bs = 22.0F, step = bs + 3.0F;
         boolean row = w - n * step - 3.0F >= w / 2.0F + 98.0F;
@@ -158,17 +173,18 @@ public final class DiloMountHud {
         float sy0 = row ? h - 4.0F - bs : h - 4.0F - bs - ((n + 1) / 2 - 1) * (bs + 3.0F);
         for (int i = 0; i < n; i++) {
             float x = row ? sx0 + i * step : sx0 + (i % 2) * step, y = row ? sy0 : sy0 + (i / 2) * (bs + 3.0F);
-            boolean active = i == 3 && d.isFrenzied();
+            int id = ids[i];
+            boolean active = id == 3 && d.isFrenzied() || id == 5 && d.isUlting();
             float ccx = x + bs / 2.0F, ccy = y + bs / 2.0F;
-            tex(g, ICON[i], x, y, bs, bs, 128, 128);
+            tex(g, ICON[id], x, y, bs, bs, 128, 128);
             int icx = Math.round(ccx), icy = Math.round(ccy), r = Math.round(bs / 2.0F) - 1;
-            float left = d.cooldownLeft(i);
+            float left = d.cooldownLeft(id);
             if (left > 0.0F) {
                 fillSweep(g, icx, icy, r, left, 0xB8081018);
-                text(g, font, Integer.toString(d.cooldownSeconds(i)), ccx, ccy - 3.2F, 0.8F, 0xFFFFFFFF, true);
+                text(g, font, Integer.toString(d.cooldownSeconds(id)), ccx, ccy - 3.2F, 0.8F, 0xFFFFFFFF, true);
             }
             if (active) fillSweep(g, icx, icy, r, 1.0F, 0x30FFE066);
-            String kk = keys[i];
+            String kk = keys[id];
             float kw = Math.max(5.0F, font.width(kk) * 0.5F);
             float kx = ccx, ky = y + bs - 3.0F;
             g.fill(Math.round(kx - kw / 2 - 1), Math.round(ky - 1), Math.round(kx + kw / 2 + 1), Math.round(ky + 5), active ? 0xE0806000 : 0xD0000000);

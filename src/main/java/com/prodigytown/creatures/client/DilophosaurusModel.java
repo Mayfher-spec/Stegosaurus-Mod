@@ -282,7 +282,7 @@ public final class DilophosaurusModel<T extends DilophosaurusEntity> extends Ent
                 neck1.rotX(-0.30F * wind + 0.30F * snap); neck2.rotX(-0.26F * wind + 0.22F * snap); head.rotX(-0.45F * wind + 0.30F * snap);
                 jaw.rotX(0.80F * wind + 0.55F * snap);
                 tail[0].rotX(-0.10F * wind);
-            } else if (kind == DilophosaurusEntity.K_FRENZY || kind == DilophosaurusEntity.K_ROAR) {
+            } else if (kind == DilophosaurusEntity.K_FRENZY || kind == DilophosaurusEntity.K_ROAR || kind == DilophosaurusEntity.K_ULT) {
                 // activacion del frenesi / rugido intimidante: se detiene, baja el cuerpo, levanta la cabeza, abre la membrana y chilla
                 float coil = win(p, 0.0F, 0.18F, 0.18F, 0.30F);
                 float hold = win(p, 0.20F, 0.32F, 0.80F, 1.0F);

@@ -250,7 +250,7 @@ public final class PetSkinScreen extends Screen {
     /** Compy soldado: su interfaz esta bloqueada (modo seguidor del lider). */
     private int tabCount() { return compy != null ? 4 : 3; }
     private boolean locked() { return compy != null && !compy.isLeader(); }
-    private boolean saddled() { return compy == null && (dilo != null ? dilo.isSaddled() : stego.isSaddled()); }
+    private boolean saddled() { return compy == null && dilo == null && stego.isSaddled(); }
     private int armorTier() { return compy != null ? 0 : dilo != null ? dilo.getArmorTier() : stego.getArmorTier(); }
     private int variant() { return compy != null ? compy.getVariant() : Math.max(0, Math.min(4, dilo != null ? dilo.getVariant() : stego.getVariant())); }
     private boolean fallen() { return compy == null && (dilo != null ? dilo.isFallen() : stego.isFallen()); }
@@ -360,7 +360,7 @@ public final class PetSkinScreen extends Screen {
         addRenderableWidget(nameBox);
         int[] pr = VR(skin.portrait[tab]);
         if (compy == null) {
-            addRenderableWidget(new GearButton(pr[0] + 4, pr[3] - 28, false, b -> ModNetwork.CHANNEL.sendToServer(new ModNetwork.TalentAction(pet.getId(), 3, 0))));
+            if (dilo == null) addRenderableWidget(new GearButton(pr[0] + 4, pr[3] - 28, false, b -> ModNetwork.CHANNEL.sendToServer(new ModNetwork.TalentAction(pet.getId(), 3, 0))));   // el dilofosaurio no se monta: sin silla
             addRenderableWidget(new GearButton(pr[2] - 26, pr[3] - 28, true, b -> ModNetwork.CHANNEL.sendToServer(new ModNetwork.TalentAction(pet.getId(), 4, 0))));
             ChibiButton toChibi = new ChibiButton((pr[0] + pr[2]) / 2 - 11, pr[3] - 28, b -> {
                 long now = System.currentTimeMillis();
@@ -535,10 +535,10 @@ public final class PetSkinScreen extends Screen {
         super.render(g, mx, my, pt);
         int[] pr = VR(skin.portrait[tab]);
         if (compy == null && my >= pr[3] - 28 && my < pr[3] - 6) {
-            if (mx >= pr[0] + 4 && mx < pr[0] + 26) g.renderTooltip(this.font, Component.literal(saddled() ? "Quitar silla" : "Sin silla (clic con una silla en la mano)"), rmx, rmy);
+            if (dilo == null && mx >= pr[0] + 4 && mx < pr[0] + 26) g.renderTooltip(this.font, Component.literal(saddled() ? "Quitar silla" : "Sin silla (clic con una silla en la mano)"), rmx, rmy);
             else if (mx >= pr[2] - 26 && mx < pr[2] - 4) g.renderTooltip(this.font, Component.literal(armorTier() > 0 ? "Quitar armadura" : "Sin armadura (clic con una en la mano)"), rmx, rmy);
             else if (mx >= (pr[0] + pr[2]) / 2 - 11 && mx < (pr[0] + pr[2]) / 2 + 11) g.renderTooltip(this.font, Component.literal(!adult() ? "Hacerlo crecer (adulto)"
-                : System.currentTimeMillis() < chibiConfirmUntil ? "Pulsa otra vez para confirmar" : "Volver a pequeno (conserva silla y armadura)"), rmx, rmy);
+                : System.currentTimeMillis() < chibiConfirmUntil ? "Pulsa otra vez para confirmar" : (dilo != null ? "Volver a pequeno (conserva la armadura)" : "Volver a pequeno (conserva silla y armadura)")), rmx, rmy);
         }
         int[] nb = VR(skin.namebox[tab]);
         if (!renaming && mx >= nb[0] && mx < nb[2] && my >= nb[1] && my < nb[3]) g.renderTooltip(this.font, Component.literal("Clic para ponerle nombre"), rmx, rmy);
@@ -907,10 +907,11 @@ public final class PetSkinScreen extends Screen {
         ProdigyProgress p = prog();
         float dmg = (float) pet.getAttributeValue(Attributes.ATTACK_DAMAGE);
         if (compy != null) {
+            int cul = compy.ultimateLevel();
             String[] key = {ClientKeys.COMPY_BITE.getTranslatedKeyMessage().getString(), ClientKeys.COMPY_LEAP.getTranslatedKeyMessage().getString(),
                 ClientKeys.COMPY_SCREECH.getTranslatedKeyMessage().getString(), ClientKeys.COMPY_PACK.getTranslatedKeyMessage().getString()};
             return new Ab[]{
-                new Ab(new String[]{"Mordida", "fugaz"}, null, "Mordida fugaz", "Se lanza sobre la presa o el enemigo más cercano y lo muerde con un ataque veloz y preciso." + (p.rank("A7") > 0 ? " Con Depredador alfa muerde dos veces." : ""),
+                new Ab(new String[]{"Mordida", "fugaz"}, null, "Mordida fugaz", "Se lanza sobre la presa o el enemigo más cercano y lo muerde con un ataque veloz y preciso. Pasiva: +25 % de daño a criaturas pequeñas." + (p.rank("A7") > 0 ? " Con Depredador alfa muerde dos veces." : ""),
                     new String[]{"Daño: " + Math.round(dmg * 1.4F * (1.0F + 0.08F * p.rank("A1"))), "Recarga: " + sec(CompyEntity.cooldownTicks(p, 0) / 20.0), "Tecla: " + key[0]}, null),
                 new Ab(new String[]{"Salto", "evasivo"}, null, "Salto evasivo", "Da un salto ágil lejos del peligro: durante un instante nadie lo alcanza." + (p.rank("C7") > 0 ? " Con Maestro del sigilo se vuelve invisible y su siguiente mordida pega más." : ""),
                     new String[]{"Distancia: " + Math.round(CompyEntity.leapDistance(p)) + " bloques", "Recarga: " + sec(CompyEntity.cooldownTicks(p, 1) / 20.0), "Tecla: " + key[1]}, null),
@@ -918,23 +919,29 @@ public final class PetSkinScreen extends Screen {
                     new String[]{"Radio: " + Math.round(CompyEntity.screechRadius(p)) + " bloques", "Recarga: " + sec(CompyEntity.cooldownTicks(p, 2) / 20.0), "Tecla: " + key[2]}, null),
                 new Ab(new String[]{"Ataque", "en bandada"}, null, "Ataque en bandada", "El Compy coordina golpes rápidos junto a sus congéneres, aumentando la presión sobre enemigos cercanos: todos los soldados cargan contra el objetivo.",
                     new String[]{"Daño: " + Math.round(dmg * CompyEntity.packDamageMul(p)), "Recarga: " + sec(CompyEntity.cooldownTicks(p, 3) / 20.0), "Tecla: " + key[3]}, null),
-                new Ab(new String[]{"Cazador", "diminuto"}, null, "Cazador diminuto", "Pasiva: sus mordidas hacen +25 % de daño contra criaturas pequeñas (gallinas, conejos, arañas...).",
-                    new String[]{"+25 % de daño", "Recarga: ninguna", "Tecla: pasiva"}, null)};
+                new Ab(new String[]{"Furia de la", "bandada"}, "Definitiva", "Furia de la bandada", "Reanima a los soldados caídos y toda la manada aguanta más, corre más y muerde más fuerte unos segundos: cada compy busca enemigos por su cuenta y todos golpean a la vez.",
+                    new String[]{cul > 0 ? "Daño: x" + String.format("%.2f", CompyEntity.ultDamageMul(cul, 0)).replace('.', ',') + " + soldados" : "Nivel 50", "Recarga: " + sec(CompyEntity.ultCooldownTicks(p, Math.max(1, cul)) / 20.0) + " · dura " + CompyEntity.ultSeconds(Math.max(1, cul)) + " s", "Tecla: " + ClientKeys.COMPY_ULT.getTranslatedKeyMessage().getString()}, null)};
         }
         if (dilo != null) {
             boolean spit = p.rank("S7") > 0;
-            double cdf = 1.0 - 0.10 * Math.max(0, p.rank("M3"));
+            int dul = dilo.ultimateLevel();
+            int dvi = Math.max(0, Math.min(DilophosaurusEntity.VARIANTS - 1, dilo.getVariant()));
+            double cdf = (1.0 - 0.05 * p.rank("M3")) * (1.0 - 0.10 * p.rank("P1"));
+            int s4 = p.rank("S4");
             return new Ab[]{
-                new Ab(new String[]{"Mordida", "rápida"}, null, "Mordida rápida", "Un mordisco rápido y preciso. El daño llega justo en el momento del impacto.",
-                    new String[]{"Daño: " + Math.round(dmg), "Recarga: " + sec(DiloConfig.get(DiloConfig.BITE_COOLDOWN_TICKS, 14) / 20.0), "Tecla: clic izq. / " + ClientKeys.DILO_BITE.getTranslatedKeyMessage().getString()}, Items.BONE),
+                new Ab(new String[]{"Mordida y", "zarpazo"}, null, "Mordida y zarpazo doble", "Sus dos ataques básicos: un mordisco rápido y preciso, y dos zarpazos seguidos en un arco corto frente a él. No atraviesan paredes.",
+                    new String[]{"Daño: " + Math.round(dmg) + " / 2 x " + Math.round(dmg * 0.7F), "Recarga: " + sec(DiloConfig.get(DiloConfig.BITE_COOLDOWN_TICKS, 14) / 20.0) + " / " + sec(DiloConfig.get(DiloConfig.CLAW_COOLDOWN_SECONDS, 4)),
+                        "Tecla: " + ClientKeys.DILO_BITE.getTranslatedKeyMessage().getString() + " / " + ClientKeys.DILO_CLAW.getTranslatedKeyMessage().getString()}, Items.BONE),
                 new Ab(new String[]{"Escupitajo", "venenoso"}, null, "Escupitajo venenoso", "Despliega la membrana y escupe veneno a distancia: daño leve y veneno. " + (spit ? "" : "Se desbloquea con el talento Glándula venenosa."),
                     new String[]{spit ? "Veneno activo" : "Bloqueado", "Recarga: " + sec(DiloConfig.get(DiloConfig.SPIT_COOLDOWN_SECONDS, 8)), "Tecla: " + ClientKeys.DILO_SPIT.getTranslatedKeyMessage().getString()}, Items.SPIDER_EYE),
                 new Ab(new String[]{"Frenesí", "jurásico"}, null, "Frenesí jurásico", "Durante unos segundos: más daño y velocidad, la membrana del cuello se despliega y un rugido intimida a los enemigos cercanos.",
                     new String[]{"+Daño y velocidad", "Recarga: " + sec(DiloConfig.get(DiloConfig.FRENZY_COOLDOWN_SECONDS, 45)), "Tecla: " + ClientKeys.DILO_FRENZY.getTranslatedKeyMessage().getString()}, Items.BLAZE_POWDER),
-                new Ab(new String[]{"Salto", "depredador"}, null, "Salto depredador", "Un gran salto hacia delante: empuja un poco a los que alcanza y deja un impacto al aterrizar. Sirve montado.",
+                new Ab(new String[]{"Salto", "depredador"}, null, "Salto depredador", "Un gran salto hacia delante: empuja un poco a los que alcanza y deja un impacto al aterrizar. Sin objetivo, salta hacia donde miras.",
                     new String[]{"Impacto al caer", "Recarga: " + sec(DiloConfig.get(DiloConfig.POUNCE_COOLDOWN_SECONDS, 9)), "Tecla: " + ClientKeys.DILO_POUNCE.getTranslatedKeyMessage().getString()}, Items.RABBIT_FOOT),
-                new Ab(new String[]{"Zarpazo", "doble"}, "Daño", "Zarpazo doble", "Dos zarpazos seguidos en un arco corto frente a ti. No atraviesan paredes.",
-                    new String[]{"Daño: 2 x " + Math.round(dmg * 0.7F), "Recarga: " + sec(DiloConfig.get(DiloConfig.CLAW_COOLDOWN_SECONDS, 4)), "Tecla: clic der. / " + ClientKeys.DILO_CLAW.getTranslatedKeyMessage().getString()}, Items.FLINT)};
+                new Ab(split2(DilophosaurusEntity.ULT_NAMES[dvi]), "Definitiva", DilophosaurusEntity.ULT_NAMES[dvi], DilophosaurusEntity.ULT_DESCS[dvi] + " Luego entra en Frenesí. Mejora al nivel 75 y 100.",
+                    new String[]{dul > 0 ? "Daño: " + Math.round(dmg * DilophosaurusEntity.ultDamageMul(dul)) + " (nv " + dul + "/3)" : "Nivel 50",
+                        "Recarga: " + sec(DilophosaurusEntity.ultCooldownSeconds(Math.max(1, dul)) * cdf) + " · radio " + Math.round(DilophosaurusEntity.ultRadius(Math.max(1, dul), s4)),
+                        "Tecla: " + ClientKeys.DILO_ULT.getTranslatedKeyMessage().getString()}, Items.NETHER_STAR)};
         }
         int vi = variant();
         int ul = stego.ultimateLevel();
@@ -957,6 +964,12 @@ public final class PetSkinScreen extends Screen {
     }
 
     private void renderCompyAttacks(GuiGraphics g, Ab[] ab) {
+        // quinta tarjeta = definitiva (el fondo trae dibujada la pasiva): se tapa el texto viejo y se rotula la nueva
+        int[] cv = CompyGui.ATK_ULT_COVER, pl = CompyGui.ATK_ULT_PILL;
+        g.fill((int) X(cv[0]), (int) Y(cv[1]), (int) X(cv[2]), (int) Y(cv[3]), 0xFF161919);
+        for (int l = 0; l < ab[4].name.length; l++) textC(g, ab[4].name[l], X(CompyGui.ATK_ULT_NAME[0]), Y(CompyGui.ATK_ULT_NAME[1]) + l * 14.0F, 1.2F, selAtk == 4 ? GOLD : 0xFFFFFFFF, true);
+        pillBox(g, pl, 0xFF5A1F1A);
+        textC(g, "Definitiva", X((pl[0] + pl[2]) / 2.0F), Y((pl[1] + pl[3]) / 2.0F) - 4.0F, 1.0F, 0xFFFFF0C0, true);
         for (int i = 0; i < 5; i++) {
             if (selAtk != i) continue;
             int[] c = skin.atkCard[i];

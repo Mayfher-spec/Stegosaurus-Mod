@@ -92,7 +92,7 @@ public final class Talents {
             t("M1", 1, "Patas veloces", 5, new int[]{1,1,2,2,3}, new int[]{10,10,10,10,10}, new String[][]{}, "+2 % de velocidad de movimiento por rango (hasta +10 %)"),
             t("M2", 1, "Salto mejorado", 3, new int[]{2,2,3}, new int[]{20,20,20}, new String[][]{{"M1","2"}}, "El Salto depredador llega +12 / +24 / +36 % más lejos"),
             t("M3", 1, "Recuperación de energía", 3, new int[]{2,2,3}, new int[]{28,28,28}, new String[][]{{"M1","2"}}, "−5 / −10 / −15 % de recarga en todas sus habilidades"),
-            t("M4", 1, "Caída controlada", 3, new int[]{2,3,3}, new int[]{36,36,36}, new String[][]{{"M2","1"}}, "−35 / −70 / −100 % de daño por caída para él y su jinete"),
+            t("M4", 1, "Caída controlada", 3, new int[]{2,3,3}, new int[]{36,36,36}, new String[][]{{"M2","1"}}, "−35 / −70 / −100 % de daño por caída para él"),
             t("M5", 1, "Persecución persistente", 3, new int[]{2,3,3}, new int[]{46,46,46}, new String[][]{{"M3","1"}}, "+4 / +8 / +12 % de velocidad mientras persigue a una presa"),
             t("M6", 1, "Maestro del acecho", 2, new int[]{4,5}, new int[]{58,58}, new String[][]{{"M4","1"},{"M5","1"}}, "El Salto depredador hace +30 / +60 % de daño y su recarga baja otro 10 / 20 %"),
             // --- Rama verde: SUPERVIVENCIA ---

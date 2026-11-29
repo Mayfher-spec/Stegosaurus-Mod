@@ -54,6 +54,10 @@ final class CompyGui {
     public static final int[][] ATK_CIRCLE = {{413, 173}, {653, 170}, {415, 298}, {653, 298}};
     public static final int ATK_CIRC = 73;
     public static final int[] ATK_PASSIVE = {922, 172, 96};
+    /** La quinta tarjeta (antes la pasiva "Cazador diminuto", rotulada en el fondo) ahora es la definitiva: se tapa su texto y se rotula de nuevo. */
+    public static final int[] ATK_ULT_COVER = {902, 272, 1031, 388};
+    public static final int[] ATK_ULT_NAME = {967, 292};
+    public static final int[] ATK_ULT_PILL = {905, 340, 1030, 372};
     public static final int[] ATK_DETAIL_ICON = {435, 438, 516, 520};
     public static final int[] DET_TITLE = {531, 452};
     public static final int[] DET_DESC = {441, 492, 539};

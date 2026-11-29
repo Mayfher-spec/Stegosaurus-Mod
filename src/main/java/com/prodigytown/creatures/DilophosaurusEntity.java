@@ -70,6 +70,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
@@ -86,14 +87,14 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     public static final int NATURAL = 0, ELECTRIC = 1, MAGMA = 2, DESERT = 3, SPECTRAL = 4, VARIANTS = 5;
     public static final String[] VARIANT_NAMES = {"Natural", "Azul eléctrico", "Magma rojo", "Arena del desierto", "Esmeralda espectral"};
     /** Tipos de habilidad en curso (ABILITY_KIND): 1 mordida, 2 zarpazo doble, 3 salto depredador, 4 activacion del frenesi, 5 rugido intimidante. */
-    public static final int K_BITE = 1, K_CLAW = 2, K_POUNCE = 3, K_FRENZY = 4, K_ROAR = 5, K_SPIT = 6;
-    public static final int BITE_LEN = 12, CLAW_LEN = 18, POUNCE_LEN = 24, FRENZY_LEN = 44, ROAR_LEN = 34, SPIT_LEN = 26, LAND_LEN = 8, EAT_LEN = 22;
+    public static final int K_BITE = 1, K_CLAW = 2, K_POUNCE = 3, K_FRENZY = 4, K_ROAR = 5, K_SPIT = 6, K_ULT = 7;
+    public static final int BITE_LEN = 12, CLAW_LEN = 18, POUNCE_LEN = 24, FRENZY_LEN = 44, ROAR_LEN = 34, SPIT_LEN = 26, LAND_LEN = 8, EAT_LEN = 22, ULT_LEN = 76;
     /** Ticks de la animacion de cada habilidad (los usa el modelo para sincronizar poses con los impactos reales). */
     public static int abilityLen(int kind) {
-        return switch (kind) { case K_BITE -> BITE_LEN; case K_CLAW -> CLAW_LEN; case K_POUNCE -> POUNCE_LEN; case K_FRENZY -> FRENZY_LEN; case K_ROAR -> ROAR_LEN; case K_SPIT -> SPIT_LEN; default -> 1; };
+        return switch (kind) { case K_BITE -> BITE_LEN; case K_CLAW -> CLAW_LEN; case K_POUNCE -> POUNCE_LEN; case K_FRENZY -> FRENZY_LEN; case K_ROAR -> ROAR_LEN; case K_SPIT -> SPIT_LEN; case K_ULT -> ULT_LEN; default -> 1; };
     }
     /** Habilidades para el HUD y la red (0 mordida, 1 zarpazo, 2 salto, 3 frenesi). */
-    public static final String[] ABILITY_NAMES = {"Mordida rápida", "Zarpazo doble", "Salto depredador", "Frenesí jurásico", "Escupitajo venenoso"};
+    public static final String[] ABILITY_NAMES = {"Mordida rápida", "Zarpazo doble", "Salto depredador", "Frenesí jurásico", "Escupitajo venenoso", "Definitiva"};
 
     private static final UUID M_HP_ADD = UUID.fromString("d1a0f0de-0001-4d1e-9a10-5e90a5a20001");
     private static final UUID M_DMG_ADD = UUID.fromString("d1a0f0de-0002-4d1e-9a10-5e90a5a20002");
@@ -121,7 +122,6 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> FEMALE = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ADULT = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> SADDLED = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.BOOLEAN);
     /** Armadura equipada: 0 = ninguna, 1 hierro, 2 oro, 3 diamante, 4 netherita (solo el adulto la lleva). */
     private static final EntityDataAccessor<Integer> ARMOR_TIER = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ORDER = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.INT);
@@ -143,6 +143,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     private static final EntityDataAccessor<Long> CD_POUNCE = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> CD_FRENZY = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> CD_SPIT = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> CD_ULT = SynchedEntityData.defineId(DilophosaurusEntity.class, EntityDataSerializers.LONG);
 
     // ---- solo cliente: estado de animacion suavizado (cada valor guarda su version del tick anterior ...O para interpolar) ----
     public float sitAnim, sleepAnim, sitAnimO, sleepAnimO;
@@ -159,11 +160,11 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     /** Comer visual: ticks desde que empezo (-1 = no come). */
     public int eatT = -1, eatTO = -1;
 
-    /** Lo pone el cliente cada tick: la tecla de salto esta pulsada mientras monta (solo la lee el cliente que controla la montura). */
-    public static boolean clientJumpHeld;
+    /** Mundos antiguos: el dilofosaurio guardado con silla ya no se monta; la silla cae al suelo la primera vez que se carga. */
+    private boolean refundSaddle;
     private int growth;
     @Nullable private BlockPos orderHome;
-    private int cdBite, cdClaw, cdPounce, cdFrenzy, cdSpit;
+    private int cdBite, cdClaw, cdPounce, cdFrenzy, cdSpit, cdUlt;
     private ProdigyProgress progress = ProdigyProgress.atLevel(ProdigyProgress.ADULT_START_LEVEL, Talents.DILO);
     private boolean sexAssigned = false;
     private int lastCombatTick = -100000, aidReadyAt = 0, frillTicks = 0, frenzyTotal = 0;
@@ -202,7 +203,6 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         this.entityData.define(VARIANT, NATURAL);
         this.entityData.define(FEMALE, Boolean.FALSE);
         this.entityData.define(ADULT, Boolean.TRUE);
-        this.entityData.define(SADDLED, Boolean.FALSE);
         this.entityData.define(ARMOR_TIER, 0);
         this.entityData.define(ORDER, PetOrders.FOLLOW);
         this.entityData.define(FALLEN, Boolean.FALSE);
@@ -218,6 +218,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         this.entityData.define(CD_POUNCE, 0L);
         this.entityData.define(CD_FRENZY, 0L);
         this.entityData.define(CD_SPIT, 0L);
+        this.entityData.define(CD_ULT, 0L);
     }
 
     @Override public void addAdditionalSaveData(CompoundTag tag) {
@@ -231,7 +232,6 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         tag.putInt("Growth", growth);
         tag.putInt("Trust", trust);
         tag.put("Progress", progress.save());
-        tag.putBoolean("Saddled", isSaddled());
         tag.putInt("ArmorTier", getArmorTier());
         tag.putInt("PetOrder", getOrder());
         tag.putBoolean("PetFallen", isFallen());
@@ -250,7 +250,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         this.entityData.set(MORPH_KIND, tag.getInt("MorphKind"));
         this.progress = ProdigyProgress.load(tag.getCompound("Progress"), isAdultStage() ? ProdigyProgress.ADULT_START_LEVEL : 1, Talents.DILO);
         this.entityData.set(PROGRESS, progress.save());
-        this.entityData.set(SADDLED, tag.getBoolean("Saddled"));
+        if (tag.getBoolean("Saddled")) refundSaddle = true;   // mundos antiguos: ya no se monta, la silla se devuelve
         this.entityData.set(ARMOR_TIER, Math.max(0, Math.min(4, tag.getInt("ArmorTier"))));
         this.entityData.set(ORDER, PetOrders.clampFor(this, tag.getInt("PetOrder")));
         this.entityData.set(FALLEN, tag.getBoolean("PetFallen"));
@@ -267,13 +267,13 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     public boolean isAdultStage() { return this.entityData.get(ADULT); }
     public int getMorph() { return this.entityData.get(MORPH); }
     public int getMorphKind() { return this.entityData.get(MORPH_KIND); }
-    public boolean isSaddled() { return this.entityData.get(SADDLED); }
     public int getArmorTier() { return this.entityData.get(ARMOR_TIER); }
     public int getAbilityKind() { return this.entityData.get(ABILITY_KIND); }
     public int getAbilityLeft() { return this.entityData.get(ABILITY_LEFT); }
     public boolean isFrillOpen() { return this.entityData.get(FRILL); }
     public int frenzyLeft() { return this.entityData.get(FRENZY); }
     public boolean isFrenzied() { return frenzyLeft() > 0; }
+    public boolean isUlting() { return getAbilityKind() == K_ULT && getAbilityLeft() > 0; }
     public int getTrust() { return trust; }
     public int trustNeeded() { return DiloConfig.get(isAdultStage() ? DiloConfig.TAME_FEEDS_ADULT : DiloConfig.TAME_FEEDS_CHIBI, isAdultStage() ? 4 : 2); }
     /** Nivel maximo de la etapa chibi (el adulto empieza en el 30; el juvenil intermedio no existe en esta version). */
@@ -552,7 +552,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         private int repath, noPath, decide;
         HuntGoal() { this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK)); }
         private boolean valid(@Nullable LivingEntity t) {
-            return t != null && t.isAlive() && canHit(t) && !isFallen() && stayOk() && !isOrderedToSit() && getMorph() <= 0 && !isVehicle()
+            return t != null && t.isAlive() && canHit(t) && !isFallen() && stayOk() && !isOrderedToSit() && getMorph() <= 0
                 && !(t instanceof Player p && (p.isCreative() || p.isSpectator()));
         }
         @Override public boolean canUse() { return valid(DilophosaurusEntity.this.getTarget()); }
@@ -753,6 +753,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
             if (cdPounce > 0) cdPounce--;
             if (cdFrenzy > 0) cdFrenzy--;
             if (cdSpit > 0) cdSpit--;
+            if (cdUlt > 0) cdUlt--;
             if (cdAiPounce > 0) cdAiPounce--;
             if (cdAiFrenzy > 0) cdAiFrenzy--;
             if (cdWarn > 0) cdWarn--;
@@ -763,6 +764,8 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
             bleedTick();
             huntTick();
             serverProgressTick();
+            if (this.tickCount % 20 == 7) aiUltCheck();
+            if (refundSaddle) { refundSaddle = false; this.spawnAtLocation(Items.SADDLE); }
             PetOrders.serverTick(this);
         }
     }
@@ -856,6 +859,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
             case K_FRENZY -> frenzyActivationTick(el);
             case K_ROAR -> { if (el == 6) roarEffect(false); }
             case K_SPIT -> { if (el == 12) spitLaunch(); }
+            case K_ULT -> ultTick(el);
             default -> { }
         }
         if (left - 1 <= 0) {
@@ -917,8 +921,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     }
 
     private Vec3 aimDir() {
-        float yaw = this.getControllingPassenger() instanceof Player r ? r.getYRot() : this.getYRot();
-        return Vec3.directionFromRotation(0.0F, yaw);
+        return Vec3.directionFromRotation(0.0F, this.getYRot());
     }
 
     /** Presa mas cercana delante del dilofosaurio dentro del alcance (prefiere su objetivo actual). */
@@ -963,8 +966,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
 
     private void pounceTick(int el, int left) {
         final int takeoff = 5;
-        boolean ridden = this.getControllingPassenger() != null;
-        if (el == takeoff && !ridden) {
+        if (el == takeoff) {
             double sp = pounceSpeed();
             this.setDeltaMovement(pounceDir.x * sp, 0.50 + 0.02 * progress.rank("M2"), pounceDir.z * sp);
             this.hasImpulse = true;
@@ -1070,7 +1072,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     /** La membrana se despliega durante rugidos, frenesi (primera fase), aviso territorial y un instante al ser herido. */
     private void frillTick() {
         int k = getAbilityKind();
-        boolean ab = getAbilityLeft() > 0 && (k == K_FRENZY || k == K_ROAR || k == K_SPIT) && abilityLen(k) - getAbilityLeft() >= 3 && getAbilityLeft() > 5;
+        boolean ab = getAbilityLeft() > 0 && (k == K_FRENZY || k == K_ROAR || k == K_SPIT || k == K_ULT) && abilityLen(k) - getAbilityLeft() >= 3 && getAbilityLeft() > 5;
         boolean firstPhase = frenzyLeft() > 0 && frenzyTotal - frenzyLeft() < 50;
         if (frillTicks > 0) frillTicks--;
         boolean want = isAdultStage() && (ab || firstPhase || frillTicks > 0) && !isFallen() && getMorph() <= 0 || (!isAdultStage() && ab);
@@ -1096,7 +1098,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
                 if (cdBite > 0) return;
                 cdBite = Math.max(2, Math.round((adult ? DiloConfig.get(DiloConfig.BITE_COOLDOWN_TICKS, 14) : 22) * cooldownFactor()));
                 markCd(CD_BITE, cdBite);
-                if (this.getControllingPassenger() instanceof Player r) this.setYRot(r.getYRot());
+                faceFor(user);
                 this.swing(InteractionHand.MAIN_HAND);
                 startAbility(K_BITE, BITE_LEN);
             }
@@ -1104,16 +1106,17 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
                 if (cdClaw > 0) return;
                 cdClaw = Math.round(DiloConfig.get(DiloConfig.CLAW_COOLDOWN_SECONDS, 4) * 20 * cooldownFactor());
                 markCd(CD_CLAW, cdClaw);
-                if (this.getControllingPassenger() instanceof Player r) this.setYRot(r.getYRot());
+                faceFor(user);
                 startAbility(K_CLAW, CLAW_LEN);
             }
             case 2 -> {
                 if (cdPounce > 0 || !this.onGround()) return;
                 cdPounce = Math.round(DiloConfig.get(DiloConfig.POUNCE_COOLDOWN_SECONDS, 9) * 20 * cooldownFactor() * (1.0F - 0.10F * progress.rank("M6")));
                 markCd(CD_POUNCE, cdPounce);
-                Vec3 dir = aimDir();
                 LivingEntity t = this.getTarget();
-                if (this.getControllingPassenger() == null && t != null) {
+                if (t == null) faceFor(user);
+                Vec3 dir = aimDir();
+                if (t != null) {
                     Vec3 to = t.position().subtract(this.position());
                     Vec3 flat = new Vec3(to.x, 0.0, to.z);
                     if (flat.lengthSqr() > 1.0E-4) dir = flat.normalize();
@@ -1141,26 +1144,47 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
                 markCd(CD_SPIT, cdSpit);
                 this.getNavigation().stop();
                 LivingEntity st = this.getTarget();
-                if (this.getControllingPassenger() instanceof Player r) this.setYRot(r.getYRot());
-                else if (st != null) this.setYRot(yawTo(st));
+                if (st != null) { this.setYRot(yawTo(st)); spitDir = null; }
+                else if (user != null) { faceFor(user); spitDir = user.getViewVector(1.0F); }
+                else spitDir = null;
                 startAbility(K_SPIT, SPIT_LEN);
                 frillTicks = SPIT_LEN + 14;
+            }
+            case 5 -> {
+                int ul = ultimateLevel();
+                if (ul <= 0) { if (user != null) user.displayClientMessage(Component.literal("La definitiva se obtiene al nivel 50"), true); return; }
+                if (cdUlt > 0) { if (user != null) user.displayClientMessage(Component.literal("Definitiva: recarga " + ((cdUlt + 19) / 20) + " s"), true); return; }
+                cdUlt = Math.round(ULT_COOLDOWN_SECONDS[ul] * 20 * cooldownFactor() * (1.0F - 0.10F * progress.rank("P1")));
+                markCd(CD_ULT, cdUlt);
+                this.getNavigation().stop();
+                startAbility(K_ULT, ULT_LEN);
+                frillTicks = ULT_LEN;
+                this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, ULT_LEN + 10, 2, false, false));   // concentrandose aguanta los golpes
+                this.playSound(net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 2.0F, 0.7F);
             }
             default -> { }
         }
     }
-    /** Lanza el proyectil de veneno hacia donde mira el jinete (o hacia su objetivo). */
+    /** Sin objetivo, la habilidad que pide el jugador sale hacia donde mira el jugador. */
+    private void faceFor(@Nullable Player user) {
+        LivingEntity t = this.getTarget();
+        if (t != null && t.isAlive()) this.setYRot(yawTo(t));
+        else if (user != null) this.setYRot(user.getYRot());
+    }
+    /** Direccion del escupitajo pedido por el jugador sin objetivo (null = hacia el objetivo o hacia delante). */
+    @Nullable private Vec3 spitDir;
+
+    /** Lanza el proyectil de veneno hacia su objetivo (o hacia donde mira su dueno si se lo pide sin objetivo). */
     private void spitLaunch() {
         if (!(this.level() instanceof ServerLevel sl)) return;
         DiloSpitEntity s = ProdigyCreatures.DILO_SPIT.get().create(sl);
         if (s == null) return;
         int rank = Math.max(1, progress.rank("S7"));
         Vec3 dir;
-        if (this.getControllingPassenger() instanceof Player r) dir = r.getViewVector(1.0F);
-        else {
-            LivingEntity t = this.getTarget();
-            dir = t != null ? t.getEyePosition().subtract(this.getEyePosition()).normalize() : Vec3.directionFromRotation(this.getXRot(), this.getYRot());
-        }
+        LivingEntity t = this.getTarget();
+        if (t != null) dir = t.getEyePosition().subtract(this.getEyePosition()).normalize();
+        else if (spitDir != null) dir = spitDir;
+        else dir = Vec3.directionFromRotation(this.getXRot(), this.getYRot());
         s.setOwner(this);
         s.setPos(this.getEyePosition().add(dir.scale(0.7)).add(0.0, -0.15, 0.0));
         s.damage = attack() * (float) DiloConfig.get(DiloConfig.SPIT_DAMAGE, 0.5) * (1.0F + 0.25F * (rank - 1));
@@ -1179,7 +1203,7 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         this.entityData.set(acc, ((this.level().getGameTime() + t) << 12) | t);
     }
     private static EntityDataAccessor<Long> cdAcc(int which) {
-        return which == 0 ? CD_BITE : which == 1 ? CD_CLAW : which == 2 ? CD_POUNCE : which == 3 ? CD_FRENZY : CD_SPIT;
+        return which == 0 ? CD_BITE : which == 1 ? CD_CLAW : which == 2 ? CD_POUNCE : which == 3 ? CD_FRENZY : which == 4 ? CD_SPIT : CD_ULT;
     }
     /** Fraccion de recarga que falta (1 = recien usada, 0 = lista). which: 0 mordida, 1 zarpazo, 2 salto, 3 frenesi. Sirve en el cliente. */
     public float cooldownLeft(int which) {
@@ -1194,6 +1218,148 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         if ((v & 4095L) == 0L) return 0;
         long remaining = (v >> 12) - this.level().getGameTime();
         return remaining <= 0 ? 0 : (int) ((remaining + 19) / 20);
+    }
+
+
+    // ------------------------------------------------------------------ definitiva (nivel 50 / 75 / 100)
+
+    /** Recarga de la definitiva en segundos segun su nivel (1..3). */
+    private static final int[] ULT_COOLDOWN_SECONDS = {0, 70, 62, 54};
+    private static final float[] ULT_DAMAGE = {0.0F, 2.6F, 3.4F, 4.4F};
+    public static final String[] ULT_NAMES = {"Tormenta venenosa", "Descarga de la cresta", "Erupción de la cresta", "Tormenta de arena", "Lamento espectral"};
+    public static final String[] ULT_DESCS = {
+        "Despliega la cresta y libera una onda de esporas: daña, ralentiza, debilita y envenena a los enemigos cercanos.",
+        "Despliega la cresta y descarga una onda eléctrica: daña, ralentiza y casi paraliza a los enemigos; caen rayos sobre algunos.",
+        "Despliega la cresta y estalla en magma: daña, ralentiza, debilita y prende fuego a los enemigos cercanos.",
+        "Despliega la cresta y levanta una tormenta de arena: daña, ralentiza, debilita y ciega a los enemigos cercanos.",
+        "Despliega la cresta y lanza un lamento: daña, ralentiza y debilita a los enemigos, y se cura y cura a su dueño."};
+
+    /** 0 = aun no (hace falta ser adulto y nivel 50), 1 = nivel 50, 2 = nivel 75, 3 = nivel 100. */
+    public int ultimateLevel() {
+        if (!isAdultStage()) return 0;
+        int lv = progress.level();
+        return lv >= 100 ? 3 : lv >= 75 ? 2 : lv >= 50 ? 1 : 0;
+    }
+    public static double ultRadius(int ul, int s4) { return 8.0 + 2.0 * (Math.max(1, ul) - 1) + s4; }
+    public static float ultDamageMul(int ul) { return ULT_DAMAGE[Math.max(1, Math.min(3, ul))]; }
+    public static int ultCooldownSeconds(int ul) { return ULT_COOLDOWN_SECONDS[Math.max(1, Math.min(3, ul))]; }
+
+    private ParticleOptions ultParticle2() {
+        return switch (getVariant()) {
+            case ELECTRIC -> ParticleTypes.END_ROD;
+            case MAGMA -> ParticleTypes.LAVA;
+            case DESERT -> ParticleTypes.POOF;
+            case SPECTRAL -> ParticleTypes.SOUL_FIRE_FLAME;
+            default -> ParticleTypes.SPORE_BLOSSOM_AIR;
+        };
+    }
+
+    /** Concentracion (primeros 40 ticks: particulas que convergen, rugido a los 8) y estallido (tick 40). Solo servidor. */
+    private void ultTick(int el) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        if (isFallen() || !this.isAlive() || getMorph() > 0) { this.entityData.set(ABILITY_LEFT, 0); return; }
+        this.getNavigation().stop();
+        frillTicks = Math.max(frillTicks, 4);
+        double r = ultRadius(Math.max(1, ultimateLevel()), progress.rank("S4"));
+        if (el < 40) {
+            double rr = Math.max(0.6, 2.8 * (1.0 - el / 40.0) + 0.6);
+            if (el % 2 == 0) for (int k = 0; k < 10; k++) {
+                double a = k * Math.PI * 2.0 / 10.0 + el * 0.25;
+                sl.sendParticles(variantParticle(), getX() + Math.cos(a) * rr, getY() + 0.2 + (40 - el) * 0.035, getZ() + Math.sin(a) * rr, 1, 0.0, 0.0, 0.0, 0.0);
+            }
+            if (el == 8) this.playSound(ModSounds.DILO_FRENZY.get(), 3.0F, 0.75F * vp());
+            if (el == 24) this.playSound(ModSounds.DILO_ROAR.get(), 2.6F, 0.7F * vp());
+        } else if (el == 40) {
+            ultRelease(sl, r);
+        }
+        if (el >= 40 && el <= 52) {   // onda que se expande
+            double wr = (el - 39) / 13.0 * r;
+            int n = (int) (14 + wr * 7);
+            for (int k = 0; k < n; k++) {
+                double a = k * Math.PI * 2.0 / n;
+                sl.sendParticles(variantParticle(), getX() + Math.cos(a) * wr, getY() + 0.25, getZ() + Math.sin(a) * wr, 1, 0.05, 0.12, 0.05, 0.04);
+                if (k % 2 == 0) sl.sendParticles(ultParticle2(), getX() + Math.cos(a) * wr, getY() + 0.5, getZ() + Math.sin(a) * wr, 1, 0.05, 0.25, 0.05, 0.03);
+            }
+        }
+    }
+
+    private void ultRelease(ServerLevel sl, double r) {
+        int ul = Math.max(1, ultimateLevel());
+        float base = attack() * ULT_DAMAGE[ul];
+        int variant = getVariant();
+        this.playSound(net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM, 1.2F, 1.2F);
+        this.playSound(ModSounds.DILO_FRENZY.get(), 3.4F, 0.6F * vp());
+        sl.sendParticles(ParticleTypes.SONIC_BOOM, getX(), getY() + getBbHeight() * 0.7, getZ(), 1, 0, 0, 0, 0);
+        sl.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.4, getZ(), 6, 1.2, 0.2, 1.2, 0.0);
+        float dealt = 0.0F;
+        int hit = 0, bolts = 0;
+        for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(r, 3.0, r), this::canHit)) {
+            double d = Math.sqrt(this.distanceToSqr(e));
+            if (d > r + e.getBbWidth() * 0.5) continue;
+            float falloff = (float) (1.0 - 0.30 * Math.min(1.0, d / r));
+            float before = e.getHealth();
+            strike(e, base * falloff, 0.0, false);
+            Vec3 away = e.position().subtract(this.position());
+            if (away.lengthSqr() > 1.0E-4) e.knockback(1.1, -away.x, -away.z);
+            e.hurtMarked = true;
+            if (e.isAlive()) {
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60 + 20 * ul, 1));
+                e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100 + 20 * ul, 0));
+                e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 160, 0, false, false));
+                switch (variant) {
+                    case ELECTRIC -> {
+                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30 + 10 * ul, 4));
+                        if (bolts < 3 && e instanceof Enemy && this.random.nextInt(2) == 0) {
+                            net.minecraft.world.entity.LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(sl);
+                            if (bolt != null) { bolt.moveTo(e.getX(), e.getY(), e.getZ()); bolt.setVisualOnly(true); sl.addFreshEntity(bolt); bolts++; }
+                        }
+                    }
+                    case MAGMA -> e.setSecondsOnFire(4 + 2 * ul);
+                    case DESERT -> e.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60 + 20 * ul, 0));
+                    case SPECTRAL -> { }
+                    default -> e.addEffect(new MobEffectInstance(MobEffects.POISON, 100 + 40 * ul, 1));
+                }
+            }
+            dealt += Math.max(0.0F, before - Math.max(0.0F, e.getHealth()));
+            hit++;
+        }
+        // espectral: se cura y cura a su dueno con parte del dano (tope 20 PV)
+        if (variant == SPECTRAL && dealt > 0.0F) {
+            float heal = Math.min(20.0F, dealt * (0.20F + 0.05F * ul));
+            this.heal(heal);
+            if (this.getOwner() instanceof Player o && o.isAlive() && o.distanceToSqr(this) < 30.0 * 30.0) o.heal(heal * 0.75F);
+            sl.sendParticles(ParticleTypes.SOUL, getX(), getY() + 1.0, getZ(), 18, 0.6, 0.8, 0.6, 0.05);
+        }
+        // tras el estallido: Frenesi gratis y refuerzo para el dueno y los suyos
+        int secs = DiloConfig.get(DiloConfig.FRENZY_SECONDS, 10) + 2 * ul + 3 * progress.rank("P1");
+        frenzyTotal = Math.max(frenzyTotal, secs * 20);
+        this.entityData.set(FRENZY, Math.max(frenzyLeft(), secs * 20));
+        this.level().broadcastEntityEvent(this, (byte) 67);
+        if (this.getOwner() instanceof Player o && o.isAlive() && o.distanceToSqr(this) < 24.0 * 24.0) {
+            o.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 160 + 40 * ul, 0));
+            o.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100 + 20 * ul, ul >= 2 ? 1 : 0));
+        }
+        for (TamableAnimal t : sl.getEntitiesOfClass(TamableAnimal.class, this.getBoundingBox().inflate(r + 4.0), x -> x != this && x.isTame() && x.isAlive() && this.getOwnerUUID() != null && this.getOwnerUUID().equals(x.getOwnerUUID())))
+            t.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120 + 20 * ul, 0, false, true));
+        lastCombatTick = this.tickCount;
+        if (hit > 0 && this.getOwner() instanceof Player o) o.displayClientMessage(Component.literal(ULT_NAMES[Math.max(0, Math.min(VARIANTS - 1, variant))] + ": " + hit + (hit == 1 ? " enemigo alcanzado" : " enemigos alcanzados")), true);
+    }
+
+    /** IA: el dilofosaurio domado usa la definitiva solo (varios enemigos cerca, un jefe o su dueno en apuros). */
+    private void aiUltCheck() {
+        if (!isTame() || !isAdultStage() || cdUlt > 0 || getAbilityLeft() > 0 || isFallen() || isOrderedToSit() || getMorph() > 0) return;
+        if (getOrder() == PetOrders.SLEEP || ultimateLevel() <= 0) return;
+        double r = ultRadius(ultimateLevel(), progress.rank("S4")) * 0.8;
+        int foes = 0;
+        boolean strong = false;
+        for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(r, 3.0, r), x -> x instanceof Enemy && canHit(x))) {
+            foes++;
+            if (e.getMaxHealth() >= 60.0F) strong = true;
+        }
+        if (foes == 0) return;
+        LivingEntity o = this.getOwner();
+        boolean ownerInTrouble = o != null && o.isAlive() && o.getHealth() < o.getMaxHealth() * 0.4F && this.distanceToSqr(o) < 20.0 * 20.0;
+        if (foes >= 4 || strong || ownerInTrouble) useAbility(null, 5);
     }
 
     // ------------------------------------------------------------------ progresion (nivel, XP, talentos)
@@ -1242,13 +1408,6 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
     public void toggleSit() {
         if (this.level().isClientSide) return;
         PetOrders.setOrder(this, this.isOrderedToSit() ? PetOrders.FOLLOW : PetOrders.SIT);
-    }
-
-    public void removeSaddle() {
-        if (this.level().isClientSide || !isSaddled()) return;
-        this.ejectPassengers();
-        this.spawnAtLocation(Items.SADDLE);
-        this.entityData.set(SADDLED, false);
     }
 
     /** Equipa una armadura (la anterior cae al suelo). Solo servidor y solo el adulto. */
@@ -1346,16 +1505,11 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         return super.isInvulnerableTo(source);
     }
 
-    /** Caida controlada (M4): reduce el dano por caida suyo y el de su jinete. */
+    /** Caida controlada (M4): reduce el dano por caida del dilofosaurio. */
     @Override public boolean causeFallDamage(float dist, float mult, DamageSource source) {
         int r = progress.rank("M4");
         float k = r <= 0 || !isAdultStage() ? 1.0F : Math.max(0.0F, 1.0F - new float[]{0F, 0.35F, 0.70F, 1.0F}[r]);
         return super.causeFallDamage(dist, mult * k, source);
-    }
-    /** Caida controlada (M4) para el jinete: reduccion 0..1 solo mientras lo lleva encima. */
-    public float fallReduction() {
-        int r = progress.rank("M4");
-        return r <= 0 || !isAdultStage() || !(this.getControllingPassenger() instanceof Player) ? 0.0F : new float[]{0F, 0.35F, 0.70F, 1.0F}[r];
     }
     @Override protected float getJumpPower() { return super.getJumpPower() * (isAdultStage() ? 1.30F : 1.05F); }
 
@@ -1419,18 +1573,6 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
             }
             return InteractionResult.sidedSuccess(client);
         }
-        if (isAdultStage() && held.is(Items.SADDLE) && !isSaddled()) {
-            if (!client) {
-                this.entityData.set(SADDLED, true);
-                if (!player.getAbilities().instabuild) held.shrink(1);
-                this.playSound(net.minecraft.sounds.SoundEvents.HORSE_SADDLE, 1.0F, 1.1F);
-            }
-            return InteractionResult.sidedSuccess(client);
-        }
-        if (player.isShiftKeyDown() && held.is(Items.SADDLE) && isSaddled()) {
-            if (!client) removeSaddle();
-            return InteractionResult.sidedSuccess(client);
-        }
         if (player.isShiftKeyDown() && held.isEmpty()) { // Mayus + clic con la mano vacia: cambia la orden (Atacar objetivo solo con el menu)
             if (!client) {
                 int next = (getOrder() + 1) % PetOrders.DILO_COUNT;
@@ -1438,10 +1580,6 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
                 PetOrders.setOrder(this, next);
                 player.displayClientMessage(Component.literal("Orden: " + PetOrders.DILO_NAMES[next]), true);
             }
-            return InteractionResult.sidedSuccess(client);
-        }
-        if (isAdultStage() && isSaddled() && !player.isShiftKeyDown() && held.isEmpty() && !isOrderedToSit()) {
-            if (!client && player.startRiding(this)) com.prodigytown.creatures.ProdigyAdvancements.grant(player, "ride_dilo");
             return InteractionResult.sidedSuccess(client);
         }
         return InteractionResult.PASS;
@@ -1540,56 +1678,14 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         if (left == 1) { if (up) finishGrow(); else finishRevert(); }
     }
 
-    // ------------------------------------------------------------------ montura
+    // ------------------------------------------------------------------ movimiento (no se monta: es demasiado pequeno)
 
-    @Override protected boolean canAddPassenger(Entity passenger) {
-        return isSaddled() && isAdultStage() && this.getPassengers().isEmpty() && passenger instanceof Player p && this.isOwnedBy(p);
-    }
-    @Nullable @Override public LivingEntity getControllingPassenger() {
-        Entity first = this.getFirstPassenger();
-        return first instanceof Player p && this.isOwnedBy(p) ? p : null;
-    }
-    /** Altura de la silla ligera (~2,0 bloques sobre el suelo) menos el desfase del jugador sentado. */
-    @Override public double getPassengersRidingOffset() { return 1.22; }
-    @Override public void positionRider(Entity passenger, Entity.MoveFunction callback) {
-        if (!this.hasPassenger(passenger)) return;
-        Vec3 off = new Vec3(0.0, 0.0, -0.1).yRot(-this.yBodyRot * ((float) Math.PI / 180.0F));
-        callback.accept(passenger, this.getX() + off.x, this.getY() + this.getPassengersRidingOffset() + passenger.getMyRidingOffset(), this.getZ() + off.z);
-    }
+    @Override protected boolean canAddPassenger(Entity passenger) { return false; }
 
     @Override public void travel(Vec3 travelVector) {
-        if (isFallen()) { this.calculateEntityAnimation(false); return; }
-        if (this.isAlive() && this.isVehicle() && this.getControllingPassenger() instanceof Player rider) {
-            boolean pouncing = isPouncing();
-            float turnCap = pouncing ? 2.5F : (rider.zza > 0.0F ? 7.0F : 11.0F);
-            this.setYRot(this.getYRot() + Mth.clamp(Mth.wrapDegrees(rider.getYRot() - this.getYRot()), -turnCap, turnCap));
-            this.yRotO = this.getYRot();
-            this.setXRot(rider.getXRot() * 0.4F);
-            this.setRot(this.getYRot(), this.getXRot());
-            this.yBodyRot = this.getYRot();
-            this.yHeadRot = this.yBodyRot;
-            if (pouncing) {
-                if (this.isControlledByLocalInstance()) {
-                    int el = POUNCE_LEN - getAbilityLeft();
-                    Vec3 d = Vec3.directionFromRotation(0.0F, this.getYRot()), mv = this.getDeltaMovement();
-                    if (el >= 5 && !leapApplied) { leapApplied = true; double sp = pounceSpeed(); this.setDeltaMovement(d.x * sp, 0.50 + 0.02 * progress.rank("M2"), d.z * sp); this.hasImpulse = true; }
-                    else if (el < 5) this.setDeltaMovement(0.0, mv.y, 0.0);
-                    super.travel(Vec3.ZERO);
-                } else this.setDeltaMovement(Vec3.ZERO);
-                this.calculateEntityAnimation(false);
-                return;
-            }
-            leapApplied = false;
-            float strafe = rider.xxa * 0.45F, forward = rider.zza;
-            if (forward <= 0.0F) forward *= 0.3F;
-            if (this.isControlledByLocalInstance()) {
-                this.setSpeed((float) this.getAttributeValue(Attributes.MOVEMENT_SPEED) * 0.95F);
-                if (clientJumpHeld && this.onGround()) this.jumpFromGround();   // salto del jinete (tecla de salto del cliente que controla)
-                super.travel(new Vec3(strafe, travelVector.y, forward));
-            } else this.setDeltaMovement(Vec3.ZERO);
-            this.calculateEntityAnimation(false);
-        } else if (isPouncing() && !this.isVehicle()) {
-            // salto sin jinete: el impulso se aplica en abilityTick; durante el vuelo no hay direccion propia
+        if (isFallen() || isUlting()) { this.calculateEntityAnimation(false); return; }
+        if (isPouncing()) {
+            // salto: el impulso se aplica en abilityTick; durante el vuelo no hay direccion propia
             super.travel(Vec3.ZERO.add(0.0, travelVector.y, 0.0));
         } else super.travel(travelVector);
     }
@@ -1599,7 +1695,6 @@ public class DilophosaurusEntity extends TamableAnimal implements PetOrders.Hold
         // hembra salvaje adulta abatida: 50 % de dejar un huevo (la variante sale por rareza, con sesgo hacia la suya)
         if (!this.isTame() && isFemale() && isAdultStage() && recentlyHit && this.random.nextBoolean())
             this.spawnAtLocation(new ItemStack(ProdigyCreatures.DILO_EGG_ITEMS.get(com.prodigytown.creatures.egg.DilophosaurusEggs.rollVariant(this.random, getVariant())).get()));
-        if (isSaddled()) this.spawnAtLocation(Items.SADDLE);
         if (getArmorTier() > 0) this.spawnAtLocation(new ItemStack(ProdigyCreatures.DILO_ARMOR_ITEMS.get(getArmorTier() - 1).get()));
     }
 

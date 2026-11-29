@@ -32,6 +32,9 @@ public final class ClientKeys {
     public static final KeyMapping DILO_POUNCE = new KeyMapping("key.prodigycreatures.dilo_pounce", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY);
     public static final KeyMapping DILO_FRENZY = new KeyMapping("key.prodigycreatures.dilo_frenzy", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
     public static final KeyMapping DILO_SPIT = new KeyMapping("key.prodigycreatures.dilo_spit", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
+    /** Definitivas (nivel 50): dilofosaurio adulto y lider de la manada de compys. */
+    public static final KeyMapping DILO_ULT = new KeyMapping("key.prodigycreatures.dilo_ult", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, CATEGORY);
+    public static final KeyMapping COMPY_ULT = new KeyMapping("key.prodigycreatures.compy_ult", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_COMMA, CATEGORY);
     public static final KeyMapping COMPY_BITE = new KeyMapping("key.prodigycreatures.compy_bite", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, CATEGORY);
     public static final KeyMapping COMPY_LEAP = new KeyMapping("key.prodigycreatures.compy_leap", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, CATEGORY);
     public static final KeyMapping COMPY_SCREECH = new KeyMapping("key.prodigycreatures.compy_screech", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, CATEGORY);
@@ -52,6 +55,8 @@ public final class ClientKeys {
             event.register(DILO_POUNCE);
             event.register(DILO_FRENZY);
             event.register(DILO_SPIT);
+            event.register(DILO_ULT);
+            event.register(COMPY_ULT);
             event.register(COMPY_BITE);
             event.register(COMPY_LEAP);
             event.register(COMPY_SCREECH);
@@ -66,19 +71,6 @@ public final class ClientKeys {
         @SubscribeEvent public static void rightClick(InputEvent.InteractionKeyMappingTriggered event) {
             LocalPlayer p = Minecraft.getInstance().player;
             if (p == null) return;
-            if (p.getVehicle() instanceof com.prodigytown.creatures.DilophosaurusEntity) { // Dilofosaurio montado: clic izq = mordida rapida, clic der = zarpazo doble
-                if (event.isAttack()) {
-                    event.setCanceled(true); event.setSwingHand(false);
-                    ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(10));
-                    return;
-                }
-                if (!event.isUseItem()) return;
-                ItemStack h = p.getItemInHand(event.getHand());
-                if (!h.isEmpty() && (h.getItem().isEdible() || h.getUseAnimation() != UseAnim.NONE)) return;
-                event.setCanceled(true); event.setSwingHand(false);
-                ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(11));
-                return;
-            }
             if (!(p.getVehicle() instanceof StegosaurusEntity || p.getVehicle() instanceof com.prodigytown.creatures.CarnotaurusEntity)) return;
             if (event.isAttack()) { // clic izquierdo montado: mordida
                 event.setCanceled(true);
@@ -101,12 +93,13 @@ public final class ClientKeys {
             while (CHARGE.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(0));
             while (TAIL.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(1));
             while (ULTIMATE.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(3));
-            com.prodigytown.creatures.DilophosaurusEntity.clientJumpHeld = mc.options.keyJump.isDown() && player.getVehicle() instanceof com.prodigytown.creatures.DilophosaurusEntity;
             while (DILO_BITE.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(10));
             while (DILO_CLAW.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(11));
             while (DILO_POUNCE.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(12));
             while (DILO_FRENZY.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(13));
             while (DILO_SPIT.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(14));
+            while (DILO_ULT.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(15));
+            while (COMPY_ULT.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(25));
             while (COMPY_BITE.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(20));
             while (COMPY_LEAP.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(21));
             while (COMPY_SCREECH.consumeClick()) ModNetwork.CHANNEL.sendToServer(new ModNetwork.UseAbility(22));
