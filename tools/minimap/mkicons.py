@@ -18,45 +18,46 @@ SPR = os.path.join(OUT, 'sprite', 'prodigycreatures')
 DEF = os.path.join(OUT, 'definition', 'prodigycreatures')
 os.makedirs(SPR, exist_ok=True); os.makedirs(DEF, exist_ok=True)
 
-def fit(img, size=64, pad=3):
-    """Recorta al contenido, escala (vecino mas cercano si es pixel-art, si no LANCZOS) y centra en size x size."""
-    img = img.convert('RGBA'); bb = img.getbbox()
-    img = img.crop(bb); w, h = img.size
+def fit(img, size=64, pad=3, bg=0.30):
+    """Recorta al contenido, escala y lo centra en un CUADRADO OPACO size x size (como las caras de los mobs vanilla en el radar):
+    el fondo es el color medio de la cabeza oscurecido. El alpha es siempre 255 para que Diorama/Xaero dibujen el marco cuadrado."""
+    img = img.convert('RGBA'); a0 = np.array(img); a0[..., 3] = np.where(a0[..., 3] > 110, 255, 0); img = Image.fromarray(a0)
+    bb = img.getbbox(); img = img.crop(bb); w, h = img.size
+    px = np.array(img); m = px[..., 3] > 0; mean = px[m][:, :3].mean(axis=0)
     k = (size - 2 * pad) / max(w, h)
     img = img.resize((max(1, round(w * k)), max(1, round(h * k))), Image.LANCZOS)
-    cv = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    cv.paste(img, ((size - img.width) // 2, (size - img.height) // 2), img)
-    a = np.array(cv); a[..., 3] = np.where(a[..., 3] > 110, 255, 0)  # bordes limpios (alpha binario)
-    return Image.fromarray(a)
+    cv = Image.new('RGBA', (size, size), tuple(int(c * bg) for c in mean) + (255,))
+    cv.alpha_composite(img, ((size - img.width) // 2, (size - img.height) // 2))
+    return cv
 
 def tex(name): return os.path.join(TEX, name + '.png')
 
 def stego(variant):
     bbm = {'cybernetic': 'cibernetico', 'golden': 'dorado', 'magma': 'magma'}.get(variant, 'verde')
     return fit(bbhead.render(os.path.join(ROOT, 'custom_assets', 'estegosaurio_%s.bbmodel' % bbm), tex('stegosaurus_' + variant),
-                             lambda g: 'head' in g, yaw=40, elev=14, size=320))
+                             lambda g: 'head' in g, yaw=22, elev=18, size=320))
 
 def compy(variant, closed=False):
     t = tex('compy_%s%s' % (variant, '_closed' if closed else ''))
-    return fit(bbhead.render(os.path.join(ROOT, 'tools', 'compy', 'compy.bbmodel'), t, lambda g: 'head' in g or 'jaw' in g, yaw=40, elev=14, size=320))
+    return fit(bbhead.render(os.path.join(ROOT, 'tools', 'compy', 'compy.bbmodel'), t, lambda g: 'head' in g or 'jaw' in g, yaw=22, elev=18, size=320))
 
 def carno(variant):
     atl = np.array(Image.open(tex('carnotaurus_' + variant)).convert('RGBA'))
-    im = preview.render(atl, 'adult', 55, 12, scale=3.3, size=(420, 420), ctr=(0, 122.0, 112.0), keep=('head', 'horn'), transparent=True)
+    im = preview.render(atl, 'adult', 15, 10, scale=3.3, size=(420, 420), ctr=(0, 122.0, 112.0), keep=('head',), transparent=True)
     return fit(Image.fromarray(im))
 
 _drig = drig.get_all
 def dilo(variant, closed=False):
     preview.rig.get_all = _drig; preview.rig.SADDLE_ROLES = ()
     atl = np.array(Image.open(tex('dilophosaurus_%s%s' % (variant, '_closed' if closed else ''))).convert('RGBA'))
-    im = preview.render(atl, 'adult', 55, 12, scale=6.4, size=(420, 420), ctr=(0, 96.0, 84.0), keep=('head', 'crest', 'frill'), transparent=True)
+    im = preview.render(atl, 'adult', 35, 12, scale=6.4, size=(420, 420), ctr=(0, 96.0, 84.0), keep=('head', 'crest'), transparent=True)
     return fit(Image.fromarray(im))
 
 def cronista():
     t = Image.open(tex('cronista')).convert('RGBA')
     face = t.crop((8, 8, 16, 16)); hat = t.crop((40, 8, 48, 16))
     face.alpha_composite(hat)
-    return fit(face.resize((64, 64), Image.NEAREST), pad=2)
+    return fit(face.resize((64, 64), Image.NEAREST), pad=0)
 
 def write_def(entity, mapping, default):
     """mapping: {id_variante: nombre_sprite}. Se escriben varias formas del id (textura con/sin extension) porque el id exacto
