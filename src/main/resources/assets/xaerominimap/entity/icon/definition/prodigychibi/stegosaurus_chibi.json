@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "default": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "stegosaurus_chibi_natural": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_natural.png": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_natural": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "textures/entity/stegosaurus_chibi_natural.png": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "stegosaurus_chibi_cibernetico": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_cibernetico.png": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_cibernetico": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "textures/entity/stegosaurus_chibi_cibernetico.png": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "stegosaurus_chibi_dorado": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_dorado.png": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_dorado": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "textures/entity/stegosaurus_chibi_dorado.png": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "stegosaurus_chibi_magma": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_magma.png": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_magma": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "textures/entity/stegosaurus_chibi_magma.png": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "stegosaurus_chibi_glacial": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_glacial.png": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png",
+    "prodigychibi:textures/entity/stegosaurus_chibi_glacial": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png",
+    "textures/entity/stegosaurus_chibi_glacial.png": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png"
+  }
+}

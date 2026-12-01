@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "default": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "stegosaurus_natural": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "prodigycreatures:textures/entity/stegosaurus_natural.png": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "prodigycreatures:textures/entity/stegosaurus_natural": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "textures/entity/stegosaurus_natural.png": "outlined_sprite:prodigycreatures/stegosaurus_natural.png",
+    "stegosaurus_cybernetic": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "prodigycreatures:textures/entity/stegosaurus_cybernetic.png": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "prodigycreatures:textures/entity/stegosaurus_cybernetic": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "textures/entity/stegosaurus_cybernetic.png": "outlined_sprite:prodigycreatures/stegosaurus_cybernetic.png",
+    "stegosaurus_golden": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "prodigycreatures:textures/entity/stegosaurus_golden.png": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "prodigycreatures:textures/entity/stegosaurus_golden": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "textures/entity/stegosaurus_golden.png": "outlined_sprite:prodigycreatures/stegosaurus_golden.png",
+    "stegosaurus_magma": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "prodigycreatures:textures/entity/stegosaurus_magma.png": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "prodigycreatures:textures/entity/stegosaurus_magma": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "textures/entity/stegosaurus_magma.png": "outlined_sprite:prodigycreatures/stegosaurus_magma.png",
+    "stegosaurus_glacial": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png",
+    "prodigycreatures:textures/entity/stegosaurus_glacial.png": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png",
+    "prodigycreatures:textures/entity/stegosaurus_glacial": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png",
+    "textures/entity/stegosaurus_glacial.png": "outlined_sprite:prodigycreatures/stegosaurus_glacial.png"
+  }
+}

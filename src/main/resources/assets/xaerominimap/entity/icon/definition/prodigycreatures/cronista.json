@@ -1,0 +1,9 @@
+{
+  "variants": {
+    "default": "outlined_sprite:prodigycreatures/cronista.png",
+    "cronista": "outlined_sprite:prodigycreatures/cronista.png",
+    "prodigycreatures:textures/entity/cronista.png": "outlined_sprite:prodigycreatures/cronista.png",
+    "prodigycreatures:textures/entity/cronista": "outlined_sprite:prodigycreatures/cronista.png",
+    "textures/entity/cronista.png": "outlined_sprite:prodigycreatures/cronista.png"
+  }
+}

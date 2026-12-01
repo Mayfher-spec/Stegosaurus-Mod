@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "default": "outlined_sprite:prodigycreatures/carnotaurus_green.png",
+    "carnotaurus_green": "outlined_sprite:prodigycreatures/carnotaurus_green.png",
+    "prodigycreatures:textures/entity/carnotaurus_green.png": "outlined_sprite:prodigycreatures/carnotaurus_green.png",
+    "prodigycreatures:textures/entity/carnotaurus_green": "outlined_sprite:prodigycreatures/carnotaurus_green.png",
+    "textures/entity/carnotaurus_green.png": "outlined_sprite:prodigycreatures/carnotaurus_green.png",
+    "carnotaurus_scarlet": "outlined_sprite:prodigycreatures/carnotaurus_scarlet.png",
+    "prodigycreatures:textures/entity/carnotaurus_scarlet.png": "outlined_sprite:prodigycreatures/carnotaurus_scarlet.png",
+    "prodigycreatures:textures/entity/carnotaurus_scarlet": "outlined_sprite:prodigycreatures/carnotaurus_scarlet.png",
+    "textures/entity/carnotaurus_scarlet.png": "outlined_sprite:prodigycreatures/carnotaurus_scarlet.png",
+    "carnotaurus_steel": "outlined_sprite:prodigycreatures/carnotaurus_steel.png",
+    "prodigycreatures:textures/entity/carnotaurus_steel.png": "outlined_sprite:prodigycreatures/carnotaurus_steel.png",
+    "prodigycreatures:textures/entity/carnotaurus_steel": "outlined_sprite:prodigycreatures/carnotaurus_steel.png",
+    "textures/entity/carnotaurus_steel.png": "outlined_sprite:prodigycreatures/carnotaurus_steel.png",
+    "carnotaurus_arena": "outlined_sprite:prodigycreatures/carnotaurus_arena.png",
+    "prodigycreatures:textures/entity/carnotaurus_arena.png": "outlined_sprite:prodigycreatures/carnotaurus_arena.png",
+    "prodigycreatures:textures/entity/carnotaurus_arena": "outlined_sprite:prodigycreatures/carnotaurus_arena.png",
+    "textures/entity/carnotaurus_arena.png": "outlined_sprite:prodigycreatures/carnotaurus_arena.png"
+  }
+}

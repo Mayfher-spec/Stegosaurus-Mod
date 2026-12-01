@@ -3,7 +3,7 @@ import sys, os, math, numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import rig, paint
 from PIL import Image
-def render(atlas,stage='adult',yaw=90.0,elev=12.0,scale=2.6,size=(1000,660),armor=False,extra=()):
+def render(atlas,stage='adult',yaw=90.0,elev=12.0,scale=2.6,size=(1000,660),armor=False,extra=(),ctr=None,keep=None,transparent=False):
     out,H=rig.get_all(); spec,cubes=out[stage]; fr=paint.frames(spec)
     ya,ea=math.radians(yaw),math.radians(elev)
     # camara: gira alrededor de Y (yaw=90 => mira desde +x), luego inclina
@@ -15,10 +15,11 @@ def render(atlas,stage='adult',yaw=90.0,elev=12.0,scale=2.6,size=(1000,660),armo
     to_cam=np.array([math.cos(ea)*math.sin(ya),math.sin(ea),math.cos(ea)*math.cos(ya)]); to_cam/=np.linalg.norm(to_cam)
     up0=np.array([0,1,0.0]); right=np.cross(up0,to_cam); right/=np.linalg.norm(right); up=np.cross(to_cam,right)
     Wd,Hd=size; img=np.zeros((Hd,Wd,4),np.uint8); zb=np.full((Hd,Wd),-1e9)
-    img[...,:3]=(38,40,56); img[...,3]=255
-    ctr=np.array([0,82.0,-29.0] if stage=='adult' else [0,90.0,-1.0]); cx=Wd*0.5-(ctr@right)*scale; cy=Hd*0.5+(ctr@up)*scale
+    if not transparent: img[...,:3]=(38,40,56); img[...,3]=255
+    ctr=np.array(ctr if ctr is not None else ([0,82.0,-29.0] if stage=='adult' else [0,90.0,-1.0])); cx=Wd*0.5-(ctr@right)*scale; cy=Hd*0.5+(ctr@up)*scale
     def draw(cubes,fr,atlas,use_armor):
         for c in cubes:
+            if keep is not None and c['grp'] not in keep: continue
             if c['role'] in rig.SADDLE_ROLES or (c['role'] in rig.ARMOR_ROLES and not use_armor): continue
             R,T=fr[c['part']]
             for face,r in rig.regions(c).items():
@@ -39,7 +40,7 @@ def render(atlas,stage='adult',yaw=90.0,elev=12.0,scale=2.6,size=(1000,660),armo
                     m=zb[ys,xs]<dp[k]
                     if m.any():
                         sh=0.78+0.22*max(0.0,float(Nw@to_cam))   # sombreado simple
-                        blk=img[ys,xs]; blk[m,:3]=(cols[k,:3]*sh).astype(np.uint8); zb[ys,xs][m]=dp[k]
+                        blk=img[ys,xs]; blk[m,:3]=(cols[k,:3]*sh).astype(np.uint8); blk[m,3]=255; zb[ys,xs][m]=dp[k]
 
     draw(cubes,fr,atlas,armor)
     for (xc,xs,xa) in extra:
